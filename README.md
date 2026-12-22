@@ -8,7 +8,7 @@ python3 -m http.server 8000
 
 - `index.html`, `css/style.css`: Inhalt und Gestaltung
 - `js/weave.js`: webt ein beliebiges Motiv als Fischgrat auf ein Canvas
-- `js/scene.js`: die zehn Stofffarben und das Tal als Webmotiv
+- `js/scene.js`: das Webmotiv im Kopfbereich (Berg, Hang, Schaf)
 - `js/app.js`: Laden, Filter, Produktansicht, Warenkorb
 - `data/products.js`, `assets/produkte/`: Katalog, erzeugt aus WooCommerce
 
@@ -25,5 +25,3 @@ Texte und Bilder kommen mit:
 pip install pillow
 python3 tools/sync.py
 ```
-
-Eine neue Stofffarbe braucht zusätzlich einen Eintrag in `js/scene.js`.

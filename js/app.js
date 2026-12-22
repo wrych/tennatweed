@@ -4,11 +4,9 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const chf = r => `CHF ${(r / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, '’')}`;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const CLOTHS = window.TT_CLOTHS, items = window.TT_PRODUCTS;
-  const clothOf = n => CLOTHS.find(c => c.name === n);
+  const items = window.TT_PRODUCTS;
   const img = f => `assets/produkte/${f}`;
   const CROSS = '<button class="x" data-close aria-label="Schliessen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 2l16 16M18 2L2 18"/></svg></button>';
-  const dot = c => `<span class="dot" style="--a:${c.warp};--b:${c.weft}"></span>`;
   const sellable = p => p.variants.some(v => v.stock);
   items.forEach((p, i) => { p.key = i; });
 
@@ -23,96 +21,51 @@
     function rank(p) { const same = items.filter(x => x.name === p.name); return same.indexOf(p) * 10 + 'SBH'.indexOf(p.name[0]); }
   })();
 
-  /* ---------- Stoffe ---------- */
-  let cloth = clothOf('Winterwald');
-  const valley = $('#valley'), wish = $('#wishCloth');
-  const cell = () => (innerWidth < 640 ? 3 : 4);
-  const countIn = name => items.filter(p => p.color === name && sellable(p)).length;
-
-  function note() {
-    const n = countIn(cloth.name);
-    $('#clothNote').innerHTML = `<strong>${esc(cloth.name)}</strong><span>${esc(cloth.plant)}</span>${n ? `<button>${n === 1 ? 'Ein Stück' : n + ' Stücke'} ansehen</button>` : ''}`;
-  }
-  $('#clothNote').onclick = e => {
-    if (e.target.tagName !== 'BUTTON') return;
-    state.color = cloth.name; state.cat = 'alle'; render(); $('#laden').scrollIntoView();
-  };
-  $('#bolts').innerHTML = CLOTHS.map(c => `<button aria-label="${esc(c.name)}" title="${esc(c.name)}" aria-pressed="${c === cloth}"><canvas></canvas></button>`).join('');
-  $('#bolts').onclick = e => {
-    const b = e.target.closest('button'); if (!b) return;
-    pickCloth(CLOTHS[[...b.parentNode.children].indexOf(b)]);
-  };
-  function pickCloth(c) {
-    if (c === cloth) return;
-    cloth = c; note();
-    [...$('#bolts').children].forEach((b, i) => b.setAttribute('aria-pressed', CLOTHS[i] === c));
-    Weave.paint(valley, TT_valley(c), { cell: cell(), animate: !calm });
-    Weave.paint(wish, TT_plain(c), { cell: 6 });
-  }
-  function drawAll(fresh) {
-    Weave.paint(valley, TT_valley(cloth), { cell: cell(), animate: fresh && !calm, fresh });
-    Weave.paint(wish, TT_plain(cloth), { cell: 6 });
-    if (fresh) document.querySelectorAll('#bolts canvas').forEach((c, i) => Weave.paint(c, TT_plain(CLOTHS[i]), { cell: 4 }));
-  }
+  /* ---------- Webbild ---------- */
+  const draw = fresh => Weave.paint($('#valley'), TT_valley, { cell: 3, animate: fresh && !calm, fresh });
   let lastW = innerWidth, lastH = innerHeight, timer;
   addEventListener('resize', () => {
-    // die Adressleiste auf dem Handy soll das Tal nicht neu weben
+    // die Adressleiste auf dem Handy soll das Bild nicht neu weben
     if (innerWidth === lastW && Math.abs(innerHeight - lastH) < 140) return;
-    clearTimeout(timer); timer = setTimeout(() => { lastW = innerWidth; lastH = innerHeight; drawAll(false); }, 150);
+    clearTimeout(timer); timer = setTimeout(() => { lastW = innerWidth; lastH = innerHeight; draw(false); }, 150);
   });
 
   /* ---------- Laden ---------- */
-  const CATS = { alle: 'Alles', taschen: 'Taschen', guertel: 'Gurte', huete: 'Hüte und Stirnband', wohnen: 'Wohnen', kleines: 'Kleines', stoff: 'Garn und Stoff' };
-  const FIRST = 10;
-  const state = { cat: 'alle', color: null, all: false };
+  const CATS = { alle: 'Alles', taschen: 'Taschen', guertel: 'Gurte', huete: 'Hüte', wohnen: 'Wohnen', kleines: 'Kleines', stoff: 'Garn und Stoff' };
+  const FIRST = 6;
+  const state = { cat: 'alle', color: '', all: false };
+  const colors = [...new Set(items.map(p => p.color).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
   $('#cats').innerHTML = Object.entries(CATS).map(([k, l]) => `<button data-cat="${k}">${l}</button>`).join('');
-  $('#dots').innerHTML = CLOTHS.map(c => `<button data-color="${esc(c.name)}" aria-label="${esc(c.name)}" title="${esc(c.name)}">${dot(c)}</button>`).join('');
+  $('#color').innerHTML = '<option value="">alle</option>' + colors.map(c => `<option>${esc(c)}</option>`).join('');
 
   const priceOf = p => {
     const v = p.variants.find(v => v.price > 0);
-    return v ? chf(v.price) : 'Preis auf Anfrage';
+    return v ? chf(v.price) : 'auf Anfrage';
   };
-  const tag = p => !sellable(p) ? 'Zurzeit ausverkauft' : p.variants.every(v => v.max === 1) ? (p.variants.length > 1 ? 'Je 1 Stück an Lager' : '1 Stück an Lager') : '';
-  function subline(p) {
-    if (p.color) { const c = clothOf(p.color); return `<p class="sub">${c ? dot(c) : ''}${esc(p.color)}</p>`; }
-    return '';
-  }
-  function action(p) {
-    const v = p.variants.filter(v => v.buy && v.stock);
-    if (!v.length) return `<button data-open="${p.key}">Ansehen</button>`;
-    if (p.variants.length > 1) return `<button data-open="${p.key}">Grösse wählen</button>`;
-    return `<button data-add="${v[0].id}" aria-label="${esc(p.name)} ${esc(p.color)} in den Warenkorb">In den Warenkorb</button>`;
-  }
-  const card = p => `<li><button class="pic" data-open="${p.key}" aria-label="${esc(p.name)} ${esc(p.color)} ansehen">
-      ${p.images.slice(0, 2).map(f => `<img src="${img(f)}" alt="" loading="lazy">`).join('')}${tag(p) ? `<span class="tag">${tag(p)}</span>` : ''}</button>
-      <h3><button data-open="${p.key}">${esc(p.name)}</button></h3>${subline(p)}
-      <div class="buy"><span class="price">${priceOf(p)}</span>${action(p)}</div></li>`;
+  const stockNote = p => p.variants.every(v => v.max === 1) ? (p.variants.length > 1 ? 'Je 1 Stück an Lager' : '1 Stück an Lager') : '';
+  const card = p => `<li><button data-open="${p.key}"><span class="pic"><img src="${img(p.images[0])}" alt="" loading="lazy"></span>
+      <h3>${esc(p.name)}</h3><span class="meta"><span>${sellable(p) ? priceOf(p) : 'ausverkauft'}</span><span>${esc(p.color)}</span></span></button></li>`;
 
   function render() {
     const list = order.filter(p => (state.cat === 'alle' || p.cat === state.cat) && (!state.color || p.color === state.color));
-    const plain = state.cat === 'alle' && !state.color, short = plain && !state.all;
-    const html = (short ? list.slice(0, FIRST) : list).map(card);
-    const star = items.find(p => p.name.startsWith('Shopper') && p.color === 'Novemberwald');
-    if (plain && star) html.splice(5, 0, `<li class="wide"><button data-open="${star.key}"><img src="assets/img/w262.webp" alt="Ein Schaf beschnuppert den Shopper Wali" loading="lazy"><span>Die Lieferantin prüft den Shopper „Wali“</span></button></li>`);
-    $('#grid').innerHTML = html.join('');
+    const short = state.cat === 'alle' && !state.color && !state.all;
+    $('#grid').innerHTML = (short ? list.slice(0, FIRST) : list).map(card).join('');
     document.querySelectorAll('[data-cat]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === state.cat));
-    document.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === state.color));
-    const what = [state.cat !== 'alle' && CATS[state.cat], state.color].filter(Boolean).join(' in ');
-    $('#result').innerHTML = plain ? '' : list.length
-      ? `${list.length === 1 ? 'Ein Stück' : list.length + ' Stücke'}: ${esc(what)}<button data-reset>Alles zeigen</button>`
-      : `${esc(what)} ist gerade nicht an Lager.<button data-reset>Alles zeigen</button>`;
-    $('#more').hidden = !short || list.length <= FIRST;
-    $('#more').textContent = `Alle ${list.length} Stücke zeigen`;
+    $('#color').value = state.color;
+    $('#result').textContent = `${list.length} Stücke`;
+    $('#more').hidden = !short && list.length > 0;
+    $('#more').textContent = list.length ? `Alle ${list.length} Stücke zeigen` : 'Gerade nichts an Lager. Alles zeigen';
   }
+  $('#color').onchange = e => { state.color = e.target.value; render(); };
   $('#laden').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    const d = b.dataset;
-    if (d.cat) { state.cat = d.cat; render(); }
-    else if (d.color) { state.color = state.color === d.color ? null : d.color; if (state.color) pickCloth(clothOf(d.color)); render(); }
-    else if ('reset' in d) { state.cat = 'alle'; state.color = null; render(); }
-    else if (b.id === 'more') { state.all = true; render(); $('#grid').children[FIRST + 1]?.querySelector('button').focus({ preventScroll: true }); }
-    else if (d.open) openProduct(items[d.open]);
-    else if (d.add) add(+d.add);
+    if (b.dataset.cat) { state.cat = b.dataset.cat; render(); }
+    else if (b.dataset.open) openProduct(items[b.dataset.open]);
+    else if (b.id === 'more') {
+      const empty = !$('#grid').children.length;
+      if (empty) { state.cat = 'alle'; state.color = ''; } else state.all = true;
+      render(); $('#grid').children[empty ? 0 : FIRST]?.querySelector('button').focus({ preventScroll: true });
+    }
   };
 
   /* ---------- Produkt ---------- */
@@ -132,14 +85,14 @@
       : inquiry ? (/Muntagnina/.test(p.name) ? `<a class="btn" href="${esc(p.url)}">Zur Bestellung</a>` : `<a class="btn" href="mailto:silvie@tennatweed.ch?subject=${encodeURIComponent(p.name)}">Anfrage schicken</a>`)
       : '<button class="btn" disabled>Zurzeit ausverkauft</button>';
     pd.innerHTML = `${CROSS}<div class="pd"><div class="gal"><img id="pMain" src="${img(p.images[0])}" alt="${esc(p.name)} ${esc(p.color)}">
-      ${p.images.length > 1 ? `<div class="thumbs">${p.images.map((f, i) => `<button data-img="${f}" aria-label="Bild ${i + 1}" aria-pressed="${!i}"><img src="${img(f)}" alt=""></button>`).join('')}</div>` : ''}</div>
-      <div class="info"><h2 id="pName">${esc(p.name)}</h2>${subline(p)}<span class="price">${priceOf(p)}</span>
+      ${p.images.length > 1 ? `<div class="thumbs">${p.images.map((f, i) => `<button data-img="${f}" aria-label="Bild ${i + 1}" aria-pressed="${!i}"></button>`).join('')}</div>` : ''}</div>
+      <div class="info"><h2 id="pName">${esc(p.name)}</h2><p class="price">${esc([p.color, priceOf(p)].filter(Boolean).join(', '))}</p>
       ${p.variants.length > 1 ? `<fieldset class="sizes"><legend>Länge</legend>${p.variants.map(v => `<label><input type="radio" name="size" id="s${v.id}" value="${v.id}" ${v === open[0] ? 'checked' : ''} ${v.buy && v.stock ? '' : 'disabled'}><span>${esc(v.size.replace('cm', ' cm'))}</span></label>`).join('')}</fieldset>`
-        : p.variants[0].size ? `<p class="hint" style="margin:-8px 0 16px">Länge ${esc(p.variants[0].size.replace('cm', ' cm'))}</p>` : ''}
-      ${btn}<p class="hint" id="pHint">${sellable(p) && !inquiry ? tag(p) : ''}</p>
+        : p.variants[0].size ? `<p class="hint" style="margin:0 0 16px">Länge ${esc(p.variants[0].size.replace('cm', ' cm'))}</p>` : ''}
+      ${btn}<p class="hint" id="pHint">${sellable(p) && !inquiry ? stockNote(p) : ''}</p>
       <div class="lead">${paras(lead[1])}</div>
-      ${field ? `<div class="field"><h3>${esc(field[0])}</h3>${paras(field[1].replace(/^Alle unsere Produkte.*?Schafweiden\.\s*/s, ''))}</div>` : ''}
-      ${rest.map(([t, b], i) => `<details ${i < 1 ? 'open' : ''}><summary>${esc(t || 'Details')}</summary>${paras(b)}</details>`).join('')}</div></div>`;
+      ${field ? `<details><summary>Der Name ${esc(field[0])}</summary>${paras(field[1].replace(/^Alle unsere Produkte.*?Schafweiden\.\s*/s, ''))}</details>` : ''}
+      ${rest.map(([t, b]) => `<details><summary>${esc(t || 'Details')}</summary>${paras(b)}</details>`).join('')}</div></div>`;
     const go = $('#pAdd');
     if (go) go.onclick = () => add(+(pd.querySelector('[name=size]:checked')?.value ?? open[0].id));
     pd.querySelector('.thumbs')?.addEventListener('click', e => {
@@ -180,7 +133,7 @@
     const rows = Object.entries(cart).map(([id, q]) => ({ id, q, ...find(id) }));
     const total = rows.reduce((s, r) => s + r.q * r.v.price, 0);
     cartEl.innerHTML = `${CROSS}<h2 id="cartTitle">Warenkorb</h2>` + (rows.length ? `<ul>${rows.map(({ id, q, p, v }) => `<li>
-        <img src="${img(p.images[0])}" alt=""><div><h3>${esc(p.name)}</h3><small>${esc([p.color, v.size?.replace('cm', ' cm')].filter(Boolean).join(', '))}</small></div><b>${chf(v.price * q)}</b>
+        <img src="${img(p.images[0])}" alt=""><div><h3>${esc(p.name)}</h3><small>${esc([p.color, v.size?.replace('cm', ' cm')].filter(Boolean).join(', '))}</small></div><span>${chf(v.price * q)}</span>
         <div class="qty"><button data-q="-1" data-id="${id}" aria-label="Eins weniger" ${q <= 1 ? 'disabled' : ''}>−</button><output>${q}</output><button data-q="1" data-id="${id}" aria-label="Eins mehr" ${q >= v.max ? 'disabled' : ''}>+</button><button class="rm" data-q="0" data-id="${id}">Entfernen</button></div></li>`).join('')}</ul>
       <div class="sum"><p role="status">${esc(msg)}</p><dl><dt>Total</dt><dd>${chf(total)}</dd></dl>
         <p>Versand kommt an der Kasse dazu. Abholen in Tenna ist kostenlos. Kopfgrösse oder Gurtlänge schreibst du dort in die Bestellnotiz.</p>
@@ -206,11 +159,11 @@
         if (!l) { v.stock = false; return; }
         v.price = +l.prices.price; v.stock = l.is_in_stock; v.max = Math.min(l.add_to_cart.maximum, 20);
       }));
-      note(); render(); save();
+      render(); save();
     }).catch(() => { /* gespeicherter Stand bleibt */ });
 
   /* ---------- Start ---------- */
-  const solid = () => $('#top').classList.toggle('solid', scrollY > $('.hero').offsetHeight - 190);
+  const solid = () => $('#top').classList.toggle('solid', scrollY > $('.hero').offsetHeight - 72);
   addEventListener('scroll', solid, { passive: true });
-  note(); render(); save(); solid(); drawAll(true);
+  render(); save(); solid(); draw(true);
 }

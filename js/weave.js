@@ -1,6 +1,7 @@
 /* Webt jedes Bild als Fischgrat: Schuss und Zettel werden als zwei kleine Bilder
    gezeichnet (1 Pixel = 1 Fadenkreuzung) und nach der Köperbindung gemischt. */
 window.Weave = (() => {
+  const SOFT = .5; // Stärke von Licht und Schatten
   const K = 9; // Breite eines Grats in Fäden
   const warpUp = (i, j) => {
     const k = i % (2 * K), d = k < K ? k : 2 * K - 1 - k;
@@ -15,7 +16,7 @@ window.Weave = (() => {
     const c = canvas(2 * K * p, 4 * p), g = c.getContext('2d'), e = Math.max(1, p / 5);
     for (let j = 0; j < 4; j++) for (let i = 0; i < 2 * K; i++) {
       const x = i * p, y = j * p, up = warpUp(i, j);
-      const dark = a => (g.fillStyle = `rgba(30,24,16,${a})`), light = a => (g.fillStyle = `rgba(255,255,255,${a})`);
+      const dark = a => (g.fillStyle = `rgba(30,24,16,${a * SOFT})`), light = a => (g.fillStyle = `rgba(255,255,255,${a * SOFT})`);
       if (up) {
         light(.2); g.fillRect(x + e, y, e, p);
         dark(.26); g.fillRect(x + p - e, y, e, p);
@@ -39,10 +40,10 @@ window.Weave = (() => {
       return g.getImageData(0, 0, cols, rows).data;
     });
     const small = canvas(cols, rows), sg = small.getContext('2d'), img = sg.createImageData(cols, rows);
-    const r = rng(41), rowTone = Array.from({ length: rows }, () => (r() - .5) * 13);
+    const r = rng(41), rowTone = Array.from({ length: rows }, () => (r() - .5) * 5);
     for (let j = 0, n = 0; j < rows; j++) for (let i = 0; i < cols; i++, n += 4) {
       const up = warpUp(i, j), src = layers[up ? 1 : 0];
-      const v = (r() - .5) * 17 + (up ? 0 : rowTone[j]) + (r() > .993 ? -34 : 0); // Noppen
+      const v = (r() - .5) * 7 + (up ? 0 : rowTone[j]);
       img.data[n] = src[n] + v; img.data[n + 1] = src[n + 1] + v; img.data[n + 2] = src[n + 2] + v; img.data[n + 3] = 255;
     }
     sg.putImageData(img, 0, 0);
@@ -59,7 +60,7 @@ window.Weave = (() => {
     const out = canvas(cols * p, rows * p), g = out.getContext('2d');
     g.imageSmoothingEnabled = false;
     g.drawImage(s, 0, 0, out.width, out.height);
-    g.fillStyle = 'rgba(30,24,16,.2)';
+    g.fillStyle = 'rgba(30,24,16,.1)';
     for (let i = 0; i < cols; i++) g.fillRect(i * p + p - Math.max(1, p / 3), 0, Math.max(1, p / 3), out.height);
     return out;
   }
@@ -83,7 +84,7 @@ window.Weave = (() => {
       if (q < 1) {
         const pick = ((t - t0) / 260) % 2, x = W * (pick < 1 ? pick : 2 - pick);
         // das Schiffchen läuft eine Reihe voraus und wird vom nächsten Streifen überwoben
-        g.fillStyle = '#FA6048'; g.fillRect(0, y - p, x, p);
+        g.fillStyle = '#F8F7F3'; g.fillRect(0, y - p, x, p);
         el._raf = requestAnimationFrame(step);
       } else g.drawImage(c, 0, 0);
     };
